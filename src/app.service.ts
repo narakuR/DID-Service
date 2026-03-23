@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, UnauthorizedException, BadRequestException, Logger } from '@nestjs/common';
 import { createHmac, randomBytes, randomUUID } from 'crypto';
 
 type AnyObj = Record<string, any>;
@@ -20,6 +20,7 @@ interface VerificationRequestInput {
 
 @Injectable()
 export class AppService {
+  private readonly logger = new Logger(AppService.name);
   private readonly jwtSecret = process.env.JWT_SECRET || 'did-service-dev-secret';
   private readonly baseUrl = process.env.BASE_URL || 'https://wallet.naraku.xyz';
 
@@ -36,6 +37,7 @@ export class AppService {
     this.validateIssuePayload(payload);
     const preAuthorizedCode = this.randToken('pre');
     this.preAuthCodeStore.set(preAuthorizedCode, payload);
+    this.logger.log(`OID4VCI offer created type=${payload.type} preCode=${preAuthorizedCode.slice(0, 12)}...`);
 
     const offer = {
       credential_issuer: `${this.baseUrl}/api/oid4vci`,
@@ -63,6 +65,7 @@ export class AppService {
 
     const accessToken = this.randToken('at');
     this.accessTokenStore.set(accessToken, payload);
+    this.logger.log(`OID4VCI token issued type=${payload.type} access=${accessToken.slice(0, 10)}...`);
 
     return {
       access_token: accessToken,
@@ -78,6 +81,7 @@ export class AppService {
     if (!payload) throw new UnauthorizedException('invalid access token');
 
     const credentialJwt = this.createCredentialJwt(payload);
+    this.logger.log(`OID4VCI credential issued type=${payload.type} sub=${payload.subjectDid}`);
 
     return {
       format: 'jwt_vc_json',
@@ -101,6 +105,7 @@ export class AppService {
     };
 
     this.verificationStore.set(id, request);
+    this.logger.log(`OID4VP request created id=${id} type=${input.requiredType ?? 'any'}`);
 
     const requestObject = {
       client_id: `${this.baseUrl}/api/verifications/${id}`,
@@ -181,6 +186,7 @@ export class AppService {
     };
 
     this.verificationStore.set(id, req);
+    this.logger.log(`OID4VP result id=${id} valid=${valid} reasons=${reasons.length}`);
     return req.result;
   }
 
